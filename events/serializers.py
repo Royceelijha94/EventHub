@@ -3,6 +3,7 @@ from django.db.models import F, Sum
 from rest_framework import serializers
 from .models import Event, Reservation
 
+
 class EventSerializer(serializers.ModelSerializer):
     reservations_count = serializers.SerializerMethodField()
 
@@ -26,6 +27,7 @@ class EventSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError('Available and reserved seats cannot exceed capacity.')
         return data
 
+
 class ReservationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Reservation
@@ -40,7 +42,7 @@ class ReservationSerializer(serializers.ModelSerializer):
 
     def validate(self, data):
         if self.instance:
-            # Keep allocated seats consistent: cancel and rebook to change them.
+            # Seat changes need a new booking.
             for field in ('event', 'seats_reserved'):
                 if field in data and data[field] != getattr(self.instance, field):
                     raise serializers.ValidationError({field: 'Cancel and rebook to change this field.'})
@@ -56,12 +58,11 @@ class ReservationSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         event = validated_data['event']
         seats = validated_data['seats_reserved']
-        # A single conditional UPDATE prevents a stale availability check
-        # from allowing two bookings to consume the same seats.
-        changed = Event.objects.filter(
+        # Check available seats again before deducting them.
+        updated = Event.objects.filter(
             pk=event.pk, status__in=('upcoming', 'ongoing'), available_seats__gte=seats
         ).update(available_seats=F('available_seats') - seats)
-        if not changed:
+        if not updated:
             event.refresh_from_db()
             if event.status not in ('upcoming', 'ongoing'):
                 raise serializers.ValidationError(f'Cannot reserve seats for a {event.status} event.')
