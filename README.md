@@ -67,4 +67,14 @@ python manage.py test
 
 For manual testing, import `EventHub.postman_collection.json` in Postman. Run Create Event, Successful Reservation, Overbooking Failure and Successful Cancellation in order.
 
-Postman screenshots are pending. Request details and response times are logged in the server terminal.
+Request details and response times are logged in the server terminal.
+
+### Postman screenshots
+
+The API was tested locally in Postman:
+
+- [Successful reservation (201 Created)](screenshots/successful-reservation.jpg)
+- [Overbooking failure (400 Bad Request)](screenshots/overbooking-failure.jpg)
+- [Successful cancellation (200 OK)](screenshots/successful-cancellation.jpg)
+
+[Automated Django and Postman collection test results](https://github.com/Royceelijha94/EventHub/actions/runs/51150620470).
