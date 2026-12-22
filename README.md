@@ -1,12 +1,22 @@
 # EventHub
 
-A Django REST Framework API for browsing events, booking seats and cancelling reservations.
+EventHub is a simple event booking API built with Django and Django REST Framework. It lets users view events, reserve seats and cancel bookings.
 
-## Getting started
+## Tech stack
 
-Use Python 3.12 or newer with a supported Django version.
+- Python
+- Django
+- Django REST Framework
+- SQLite
+- Postman
+
+## How to run
+
+Clone the repository and go to the project folder:
 
 ```bash
+git clone https://github.com/Royceelijha94/EventHub.git
+cd EventHub
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -14,38 +24,47 @@ python manage.py migrate
 python manage.py runserver
 ```
 
-The API root is http://127.0.0.1:8000/api/. SQLite is created by migration; it is not committed.
+Open http://127.0.0.1:8000/api/ in a browser.
 
-## Endpoints
+## API endpoints
 
-| Method | Path | Purpose |
+| Method | Endpoint | Description |
 | --- | --- | --- |
-| GET | /api/events/ | List events ordered by date |
+| GET | /api/events/ | View all events |
 | POST | /api/events/ | Create an event |
-| GET | /api/events/{id}/ | Retrieve an event |
-| PUT/PATCH | /api/events/{id}/ | Update event details |
-| DELETE | /api/events/{id}/ | Delete event and reservations |
-| GET | /api/events/?status=upcoming&venue=bangalore | Filter events |
-| GET | /api/reservations/ | List reservations |
-| POST | /api/reservations/ | Book seats |
-| GET | /api/reservations/{id}/ | Retrieve reservation |
+| GET | /api/events/{id}/ | View one event |
+| PUT/PATCH | /api/events/{id}/ | Update an event |
+| DELETE | /api/events/{id}/ | Delete an event |
+| GET | /api/events/?status=upcoming | Filter by status |
+| GET | /api/events/?venue=bangalore | Filter by venue |
+| GET | /api/reservations/ | View all reservations |
+| POST | /api/reservations/ | Reserve seats |
+| GET | /api/reservations/{id}/ | View one reservation |
 | PUT/PATCH | /api/reservations/{id}/ | Update attendee details |
-| DELETE | /api/reservations/{id}/ | Delete reservation, restoring confirmed seats |
-| GET | /api/reservations/?event_id=1 | Filter reservations |
-| POST | /api/reservations/{id}/cancel/ | Cancel and restore seats |
+| DELETE | /api/reservations/{id}/ | Delete a reservation and restore seats if confirmed |
+| GET | /api/reservations/?event_id=1 | View reservations for an event |
+| POST | /api/reservations/{id}/cancel/ | Cancel a reservation |
+
+## Booking logic
+
+- Only upcoming and ongoing events can accept reservations.
+- At least one seat must be reserved.
+- If the requested seats are not available, the API returns 400.
+- Cancelling a reservation adds the seats back to the event.
+- A reservation cannot be cancelled twice. To change the event or seat count, cancel and book again.
 
 ## Design decision
 
-Seat deduction and reservation creation are kept in one serializer method, using a transaction and conditional database update. The seat deduction only succeeds if sufficient seats are still available, avoiding a stale read during simultaneous bookings. Cancellation similarly updates the status once and restores seats within one transaction. Existing reservations cannot change event or seat count; cancel and rebook instead. The event counter counts confirmed reservations, not individual seats.
-
-This is a classroom API. Production use would also need authentication, authorization, production database concurrency testing, appropriate settings and rate limits.
+The seat deduction is done in the serializer's create method because the reservation and the available seat count should be updated together. A database transaction and a conditional update help prevent two requests from booking the same last seat.
 
 ## Testing
+
+Run the Django tests:
 
 ```bash
 python manage.py test
 ```
 
-Automated tests cover event creation, filters, reservation success, overbooking, cancellation, repeat cancellation, validation and middleware logging. Import the included Postman collection, start the server, then run these requests in order: Create Event, Successful Reservation, Overbooking Failure, Successful Cancellation. Capture the response status and body as screenshots for submission. No screenshots are claimed to have been captured.
+For manual testing, import `EventHub.postman_collection.json` in Postman. Run Create Event, Successful Reservation, Overbooking Failure and Successful Cancellation in order.
 
-The request logger prints method, path, status and duration in the server terminal.
+Postman screenshots are pending. Request details and response times are logged in the server terminal.
