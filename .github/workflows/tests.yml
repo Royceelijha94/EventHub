@@ -11,3 +11,20 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py test
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run Postman collection
+        run: |
+          python manage.py migrate
+          python manage.py runserver 127.0.0.1:8000 --noreload > server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; cat server.log' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/api/ > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:8000/api/ > /dev/null
+          npx --yes newman@6 run EventHub.postman_collection.json
