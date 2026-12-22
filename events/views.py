@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from .models import Event, Reservation
 from .serializers import EventSerializer, ReservationSerializer
 
+
 class EventViewSet(viewsets.ModelViewSet):
     serializer_class = EventSerializer
 
@@ -19,6 +20,7 @@ class EventViewSet(viewsets.ModelViewSet):
         if venue_param:
             queryset = queryset.filter(venue__icontains=venue_param)
         return queryset
+
 
 class ReservationViewSet(viewsets.ModelViewSet):
     serializer_class = ReservationSerializer
@@ -37,9 +39,10 @@ class ReservationViewSet(viewsets.ModelViewSet):
     @transaction.atomic
     def cancel(self, request, pk=None):
         reservation = self.get_object()
-        changed = Reservation.objects.filter(pk=reservation.pk, status='confirmed').update(status='cancelled')
-        if not changed:
+        updated = Reservation.objects.filter(pk=reservation.pk, status='confirmed').update(status='cancelled')
+        if not updated:
             return Response({'error': 'Already cancelled.'}, status=status.HTTP_400_BAD_REQUEST)
+        # Give the seats back to the event.
         Event.objects.filter(pk=reservation.event_id).update(
             available_seats=F('available_seats') + reservation.seats_reserved)
         reservation.refresh_from_db()
@@ -47,8 +50,8 @@ class ReservationViewSet(viewsets.ModelViewSet):
 
     @transaction.atomic
     def perform_destroy(self, instance):
-        changed = Reservation.objects.filter(pk=instance.pk, status='confirmed').update(status='cancelled')
-        if changed:
+        updated = Reservation.objects.filter(pk=instance.pk, status='confirmed').update(status='cancelled')
+        if updated:
             Event.objects.filter(pk=instance.event_id).update(
                 available_seats=F('available_seats') + instance.seats_reserved)
         instance.delete()
